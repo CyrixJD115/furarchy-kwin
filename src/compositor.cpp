@@ -85,21 +85,9 @@ Compositor::Compositor(QObject *workspace)
 
     connect(GpuManager::self(), &GpuManager::renderDeviceAdded, this, &Compositor::reinitialize);
     connect(GpuManager::self(), &GpuManager::renderDeviceRemoved, this, [this](RenderDevice *device) {
-        if (GpuManager::self()->renderDevices().empty()) {
-            qCFatal(KWIN_CORE, "All GPUs were removed!");
-            return;
-        }
-        if (m_primaryDevice != device) {
-            reinitialize();
-            return;
-        }
-        qCWarning(KWIN_CORE, "Primary GPU %s was removed", qPrintable(m_primaryDevice->path()));
-        stop();
-        m_primaryDevice = nullptr;
-        // this will choose a new render device
-        start();
-        qCWarning(KWIN_CORE, "Switched primary GPU to %s", qPrintable(m_primaryDevice->path()));
-        Q_EMIT primaryGpuChanged();
+        // prevent device deletion from triggering another re-init
+        disconnect(device, &RenderDevice::resetDetected, this, &Compositor::gpuResetDetected);
+        reinitialize();
     });
 
     m_resetTimer->setSingleShot(true);
@@ -273,11 +261,14 @@ bool Compositor::attemptOpenGLCompositing()
         qCWarning(KWIN_CORE, "Initializing OpenGL renderer failed!");
         return false;
     }
-    if (!m_primaryDevice) {
-        m_primaryDevice = selectRenderDevice(backend.get());
-    }
-    if (!m_primaryDevice || !backend->renderer(m_primaryDevice)) {
+    RenderDevice *primary = selectRenderDevice(backend.get());
+    if (!primary || !backend->renderer(primary)) {
         return false;
+    }
+
+    if (m_primaryDevice != primary) {
+        m_primaryDevice = primary;
+        Q_EMIT primaryGpuChanged();
     }
     backend->updateDmabufTranches(m_primaryDevice);
 
