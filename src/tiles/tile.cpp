@@ -284,6 +284,23 @@ bool Tile::isLayout() const
     return m_children.count() > 0 || !m_parentTile;
 }
 
+bool Tile::canBeRemovedOnEmpty() const
+{
+    if (m_quickTileMode != QuickTileFlag::Custom) {
+        return false;
+    }
+
+    if (!m_parentTile) {
+        return false;
+    }
+
+    if (m_parentTile->isRoot() && m_parentTile->childCount() < 2) {
+        return false;
+    }
+
+    return m_children.isEmpty() && m_windows.isEmpty();
+}
+
 bool Tile::canBeRemoved() const
 {
     // The root tile can *never* be removed
@@ -740,6 +757,11 @@ bool Tile::unmanage(Window *window)
     if (window->requestedTile() == this) {
         window->requestTile(nullptr);
     }
+
+    if (canBeRemovedOnEmpty()) {
+        remove();
+    }
+
     return true;
 }
 
@@ -747,6 +769,10 @@ void Tile::forget(Window *window)
 {
     if (remove(window)) {
         window->forgetTile(this);
+
+        if (canBeRemovedOnEmpty()) {
+            remove();
+        }
     }
 }
 
@@ -879,6 +905,10 @@ void Tile::remove()
     }
 
     deleteLater(); // not using "delete this" because QQmlEngine will crash
+
+    if (parentTile->canBeRemovedOnEmpty()) {
+        parentTile->remove();
+    }
 }
 
 QList<Tile *> Tile::split(LayoutDirection newDirection, SplitOption option)
