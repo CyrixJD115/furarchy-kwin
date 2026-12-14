@@ -306,6 +306,14 @@ static std::optional<bool> findOverlayCandidates(SceneView *view, Item *item, ss
         needsCompositedScene = true;
         return std::nullopt;
     }
+    if (item->clipRect()) {
+        // FurArchy: a clipped item is only partly drawn. Like an effect, it
+        // has to go through the compositor (an overlay plane would show it
+        // unclipped) and must not hide what lies under its clipped-off part.
+        effected += mapToDevice(view, item, item->boundingRect());
+        needsCompositedScene = true;
+        return std::nullopt;
+    }
     opacity *= item->opacity();
     if (opacity < 1.0) {
         // TODO make the compositor handle this
@@ -620,10 +628,15 @@ void WorkspaceScene::preparePaintGenericScreen()
     }
 }
 
-static void addOpaqueRegionRecursive(SceneView *view, Item *item, const std::optional<ClipCorner> &parentCorner, Region &ret)
+static void addOpaqueRegionRecursive(SceneView *view, Item *item, const std::optional<ClipCorner> &parentCorner, Region &ret, std::optional<Rect> deviceClip = std::nullopt)
 {
     if (!item->isVisible() || item->opacity() < 1.0) {
         return;
+    }
+    // FurArchy: an item clip bounds what the item and its children occlude.
+    if (const auto clip = item->clipRect()) {
+        const Rect itemClip = view->mapToDeviceCoordinates(item->mapToView(*clip, view)).rounded();
+        deviceClip = deviceClip ? (*deviceClip & itemClip) : itemClip;
     }
     const std::optional<ClipCorner> corner = calculateClipCorner(item, parentCorner);
     if (view->shouldRenderItem(item) || view->shouldRenderHole(item)) {
@@ -631,14 +644,17 @@ static void addOpaqueRegionRecursive(SceneView *view, Item *item, const std::opt
         if (corner.has_value()) {
             opaque = corner->radius.clip(item->opaque(), corner->box);
         }
-        const Rect deviceRect = view->mapToDeviceCoordinates(item->mapToView(item->rect(), view)).rounded();
+        Rect deviceRect = view->mapToDeviceCoordinates(item->mapToView(item->rect(), view)).rounded();
+        if (deviceClip) {
+            deviceRect = deviceRect & *deviceClip;
+        }
         for (const RectF &rect : opaque.rects()) {
             ret |= view->mapToDeviceCoordinates(item->mapToView(rect, view)).rounded() & deviceRect;
         }
     }
     const auto children = item->childItems();
     for (Item *child : children) {
-        addOpaqueRegionRecursive(view, child, corner, ret);
+        addOpaqueRegionRecursive(view, child, corner, ret, deviceClip);
     }
 }
 
