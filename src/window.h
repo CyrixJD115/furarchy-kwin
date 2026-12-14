@@ -611,6 +611,14 @@ class KWIN_EXPORT Window : public QObject
      */
     Q_PROPERTY(KWin::RectF frameGeometry READ frameGeometry WRITE moveResize NOTIFY frameGeometryChanged)
 
+    /**
+     * FurArchy: clip the window's rendering and input to this rect, given
+     * relative to the frame's top-left corner (so it moves with the
+     * window). An empty rect disables clipping. Lets a tiling script fit a
+     * client that refuses to shrink below its minimum size into its tile.
+     */
+    Q_PROPERTY(KWin::RectF furarchyClip READ furarchyClip WRITE setFurarchyClip NOTIFY furarchyClipChanged)
+
     /*!
      * \qmlproperty bool Window::move
      *
@@ -850,6 +858,9 @@ public:
 
     BorderRadius borderRadius() const;
     void setBorderRadius(const BorderRadius &radius);
+
+    RectF furarchyClip() const;
+    void setFurarchyClip(const RectF &clip);
 
     virtual QSizeF minSize() const;
     virtual QSizeF maxSize() const;
@@ -1705,6 +1716,7 @@ Q_SIGNALS:
     void tagChanged();
     void descriptionChanged();
     void borderRadiusChanged();
+    void furarchyClipChanged();
     void excludeFromCaptureChanged();
     void decorationPolicyChanged();
 
@@ -1995,6 +2007,7 @@ protected:
     bool m_hiddenByShowDesktop = false;
 
     BorderRadius m_borderRadius;
+    RectF m_furarchyClip;
 
     qreal m_nextTargetScale = 1;
     qreal m_targetScale = 1;

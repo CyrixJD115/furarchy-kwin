@@ -54,6 +54,8 @@ public:
         QStack<QMatrix4x4> transformStack;
         QStack<qreal> opacityStack;
         QStack<RenderCorner> cornerStack;
+        // FurArchy: active item clip rects, in device coordinates.
+        QStack<RectF> clipStack;
         const QMatrix4x4 projectionMatrix;
         const QMatrix4x4 rootTransform;
         const Region deviceClip;

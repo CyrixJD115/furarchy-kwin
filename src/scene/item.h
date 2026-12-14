@@ -154,6 +154,15 @@ public:
     BorderRadius borderRadius() const;
     void setBorderRadius(const BorderRadius &radius);
 
+    /**
+     * FurArchy: clip this item and all its children to @a rect, given in
+     * item-local logical coordinates. std::nullopt disables clipping.
+     * Used to clip windows that refuse to shrink below their minimum size
+     * to their tile (Hyprland-style).
+     */
+    std::optional<RectF> clipRect() const;
+    void setClipRect(const std::optional<RectF> &rect);
+
     Rect paintedDeviceArea(RenderView *delegate, const RectF &logicalRect) const;
     Region paintedDeviceArea(RenderView *delegate, const RegionF &logicalRegion) const;
 
@@ -243,6 +252,7 @@ private:
     QPointF m_position;
     QSizeF m_size = QSize(0, 0);
     BorderRadius m_borderRadius;
+    std::optional<RectF> m_clipRect;
     qreal m_opacity = 1;
     int m_z = 0;
     bool m_explicitVisible = true;

@@ -610,6 +610,19 @@ void Item::setBorderRadius(const BorderRadius &radius)
     }
 }
 
+std::optional<RectF> Item::clipRect() const
+{
+    return m_clipRect;
+}
+
+void Item::setClipRect(const std::optional<RectF> &rect)
+{
+    if (m_clipRect != rect) {
+        m_clipRect = rect;
+        scheduleRepaint(boundingRect());
+    }
+}
+
 void Item::scheduleRepaint(const RectF &region)
 {
     scheduleRepaint(RegionF(region));

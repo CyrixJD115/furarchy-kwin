@@ -231,14 +231,17 @@ void WindowItem::updateSurfaceItem(std::unique_ptr<SurfaceItem> &&surfaceItem)
         connect(m_window, &Window::bufferGeometryChanged, this, &WindowItem::updateSurfacePosition);
         connect(m_window, &Window::frameGeometryChanged, this, &WindowItem::updateSurfacePosition);
         connect(m_window, &Window::borderRadiusChanged, this, &WindowItem::updateBorderRadius);
+        connect(m_window, &Window::furarchyClipChanged, this, &WindowItem::updateFurarchyClip);
         addSurfaceItemDamageConnects(m_surfaceItem.get());
 
         updateSurfacePosition();
         updateBorderRadius();
+        updateFurarchyClip();
     } else {
         disconnect(m_window, &Window::bufferGeometryChanged, this, &WindowItem::updateSurfacePosition);
         disconnect(m_window, &Window::frameGeometryChanged, this, &WindowItem::updateSurfacePosition);
         disconnect(m_window, &Window::borderRadiusChanged, this, &WindowItem::updateBorderRadius);
+        disconnect(m_window, &Window::furarchyClipChanged, this, &WindowItem::updateFurarchyClip);
     }
 }
 
@@ -253,6 +256,14 @@ void WindowItem::updateSurfacePosition()
 void WindowItem::updateBorderRadius()
 {
     m_windowContainer->setBorderRadius(m_window->borderRadius());
+}
+
+void WindowItem::updateFurarchyClip()
+{
+    // The window container sits at the frame's top-left, so the
+    // frame-relative clip maps 1:1 into its local coordinates.
+    const RectF clip = m_window->furarchyClip();
+    m_windowContainer->setClipRect(clip.isEmpty() ? std::nullopt : std::optional<RectF>(clip));
 }
 
 void WindowItem::updateShadowItem()

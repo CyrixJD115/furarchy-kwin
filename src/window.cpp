@@ -345,6 +345,10 @@ QMatrix4x4 Window::inputTransformation() const
 
 bool Window::hitTest(const QPointF &point) const
 {
+    // FurArchy: input outside the clip goes to whatever is below.
+    if (!m_furarchyClip.isEmpty() && !m_furarchyClip.contains(mapToFrame(point))) {
+        return false;
+    }
     if (isDecorated()) {
         if (m_decoration.inputRegion.contains(mapToFrame(point))) {
             return true;
@@ -394,6 +398,20 @@ void Window::setBorderRadius(const BorderRadius &radius)
     if (m_borderRadius != radius) {
         m_borderRadius = radius;
         Q_EMIT borderRadiusChanged();
+    }
+}
+
+RectF Window::furarchyClip() const
+{
+    return m_furarchyClip;
+}
+
+void Window::setFurarchyClip(const RectF &clip)
+{
+    const RectF normalized = clip.isEmpty() ? RectF() : clip;
+    if (m_furarchyClip != normalized) {
+        m_furarchyClip = normalized;
+        Q_EMIT furarchyClipChanged();
     }
 }
 

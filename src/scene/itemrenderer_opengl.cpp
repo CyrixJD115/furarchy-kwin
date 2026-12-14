@@ -129,8 +129,38 @@ static RenderGeometry clipQuads(ItemRenderer *renderer, const Item *item, const 
     RenderGeometry geometry;
     geometry.reserve(quads.count() * 6);
 
+    // FurArchy: the innermost active item clip, relative to this item.
+    std::optional<RectF> itemClip;
+    if (!context->clipStack.isEmpty()) {
+        itemClip = context->clipStack.top().translated(-itemToDeviceTranslation);
+    }
+
     // split all quads in bounding rect with the actual rects in the region
     for (const WindowQuad &quad : std::as_const(quads)) {
+        if (itemClip) {
+            const RectF deviceBounds = quad.bounds().scaled(scale).rounded();
+            const RectF clippedBounds = itemClip->intersected(deviceBounds);
+            if (!clippedBounds.isValid()) {
+                continue;
+            }
+            if (context->deviceClip != Region::infinite() && !context->hardwareClipping) {
+                for (const Rect &deviceClipRect : context->deviceClip.rects()) {
+                    const RectF intersected = RectF(deviceClipRect).translated(-itemToDeviceTranslation).intersected(clippedBounds);
+                    if (intersected.isValid()) {
+                        if (intersected == deviceBounds) {
+                            geometry.appendWindowQuad(quad, scale);
+                            break;
+                        }
+                        geometry.appendSubQuad(quad, intersected, scale);
+                    }
+                }
+            } else if (clippedBounds == deviceBounds) {
+                geometry.appendWindowQuad(quad, scale);
+            } else {
+                geometry.appendSubQuad(quad, clippedBounds, scale);
+            }
+            continue;
+        }
         if (context->deviceClip != Region::infinite() && !context->hardwareClipping) {
             // Scale to device coordinates, rounding as needed.
             const RectF deviceBounds = quad.bounds().scaled(scale).rounded();
@@ -183,6 +213,21 @@ bool ItemRendererOpenGL::createRenderNode(Item *item, RenderContext *context, co
     context->transformStack.push(context->transformStack.top() * matrix);
 
     context->opacityStack.push(context->opacityStack.top() * item->opacity());
+
+    // FurArchy: push this item's clip (device coordinates), intersected
+    // with any enclosing clip. Children inherit it.
+    bool pushedClip = false;
+    if (const auto clip = item->clipRect()) {
+        const QPointF devicePos = context->transformStack.top().map(QPointF(0., 0.))
+            - context->viewportOrigin
+            + context->renderOffset;
+        RectF deviceClip = RectF(clip->scaled(scale).rounded()).translated(devicePos);
+        if (!context->clipStack.isEmpty()) {
+            deviceClip = deviceClip.intersected(context->clipStack.top());
+        }
+        context->clipStack.push(deviceClip);
+        pushedClip = true;
+    }
 
     for (Item *childItem : sortedChildItems) {
         if (childItem->z() >= 0) {
@@ -356,6 +401,9 @@ bool ItemRendererOpenGL::createRenderNode(Item *item, RenderContext *context, co
     context->opacityStack.pop();
     if (!context->cornerStack.isEmpty()) {
         context->cornerStack.pop();
+    }
+    if (pushedClip) {
+        context->clipStack.pop();
     }
     return true;
 }
